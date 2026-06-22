@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OptiPic Studio — Professional Edition</title>
+    <style>
+        :root {
+            --bg-main: #060913;
+            --bg-glass: rgba(17, 24, 39, 0.75);
+            --bg-input: #1f2937;
+            --text-main: #f9fafb;
+            --text-muted: #9ca3af;
+            --accent-crop: #6366f1; /* Indigo Neon */
+            --accent-ruin: #f43f5e; /* Cyber Rose */
+            --success: #10b981;
+            --border: rgba(255, 255, 255, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            user-select: none;
+            border-radius: 0 !important; /* Desain tegas bersudut tajam */
+        }
+
+        body {
+            background-color: var(--bg-main);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.12) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(244, 63, 94, 0.06) 0px, transparent 50%);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 640px;
+            width: 100%;
+        }
+
+        header {
+            margin-bottom: 30px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        header h1 {
+            font-size: 1.3rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            background: linear-gradient(to right, #fff, var(--text-muted));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stage-indicator {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            transition: all 0.3s ease;
+        }
+
+        .upload-box {
+            background: var(--bg-glass);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            padding: 100px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-box:hover {
+            border-color: var(--accent-crop);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.15);
+            background: rgba(17, 24, 39, 0.85);
+        }
+
+        .slider-viewport {
+            width: 100%;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .slider-track {
+            display: flex;
+            width: 200%;
+            transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .slide-page {
+            width: 50%;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        /* AREA CANVAS WORKSPACE */
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 340px;
+            background: #02040a;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .image-workspace {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .canvas-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            max-width: 100%;
+            max-height: 340px;
+            display: block;
+        }
+
+        /* SYSTEM SLIDER SEBELUM VS SESUDAH */
+        .compare-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .compare-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #beforeLayer {
+            z-index: 1;
+        }
+
+        #afterLayer {
+            z-index: 2;
+            width: 50%; /* Default terpotong setengah di awal */
+            border-right: 2px solid var(--accent-crop);
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.5);
+        }
+
+        #afterLayer img {
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            max-width: none; /* Cegah penyusutan gambar di dalam container geser */
+        }
+
+        /* Handle controller geser transparan di atas canvas */
+        .compare-handle-input {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            -webkit-appearance: none;
+            background: transparent;
+            z-index: 10;
+            cursor: ew-resize;
+            outline: none;
+        }
+        .compare-handle-input::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 4px;
+            height: 340px;
+            background: transparent;
+        }
+
+        /* Label Penanda Sebelum / Sesudah */
+        .badge-mark {
+            position: absolute;
+            bottom: 12px;
+            padding: 4px 10px;
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            background: rgba(2, 4, 10, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 5;
+            pointer-events: none;
+        }
+        .badge-before { right: 12px; color: var(--text-muted); }
+        .badge-after { left: 12px; color: var(--accent-crop); }
+
+        /* KOTAK CROP STAGE 1 */
+        .crop-box {
+            position: absolute;
+            border: 1px solid var(--accent-crop);
+            box-shadow: 0 0 0 4000px rgba(2, 4, 10, 0.82);
+            cursor: move;
+            box-sizing: border-box;
+        }
+
+        .resizer {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: #fff;
+            box-shadow: 0 0 8px var(--accent-crop);
+            right: -6px;
+            bottom: -6px;
+            cursor: se-resize;
+            z-index: 10;
+        }
+
+        /* CONTROLS & GRID */
+        .ratio-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .btn-ratio {
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+            padding: 10px;
+            font-size: 0.72rem;
+            cursor: pointer;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            transition: all 0.2s ease;
+        }
+
+        .btn-ratio:hover {
+            color: var(--text-main);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-ratio.active {
+            background: var(--accent-crop);
+            color: #fff;
+            border-color: var(--accent-crop);
+            box-shadow: 0 0 12px rgba(99, 102, 241, 0.3);
+        }
+
+        .slider-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        .control-range {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            outline: none;
+            cursor: pointer;
+        }
+
+        .control-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50% !important;
+            background: var(--accent-ruin);
+            box-shadow: 0 0 10px var(--accent-ruin);
+            cursor: pointer;
+        }
+
+        /* INSTRUMENT PANEL PANELS */
+        .info-bar {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            border-top: 1px solid var(--border);
+            padding-top: 20px;
+        }
+
+        .info-panel {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .info-panel span { 
+            font-size: 0.68rem; 
+            color: var(--text-muted); 
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        
+        .info-panel strong { 
+            font-size: 0.9rem; 
+            color: var(--text-main); 
+            font-weight: 700; 
+        }
+
+        /* PRIMAL INTERACTION BUTTONS */
+        .btn-prime {
+            background: var(--accent-crop);
+            color: #fff;
+            border: none;
+            padding: 16px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            cursor: pointer;
+            width: 100%;
+            text-align: center;
+            transition: all 0.2s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .btn-prime:hover {
+            filter: brightness(1.1);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.35);
+        }
+
+        .btn-prime.ruin-theme { 
+            background: var(--accent-ruin); 
+            box-shadow: 0 4px 12px rgba(244, 63, 94, 0.2);
+        }
+        .btn-prime.ruin-theme:hover {
+            box-shadow: 0 0 20px rgba(244, 63, 94, 0.4);
+        }
+        
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+            padding: 12px;
+            cursor: pointer;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+
+        .btn-secondary:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.02);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        #toast {
+            position: fixed;
+            top: 25px;
+            right: 25px;
+            background: var(--accent-ruin);
+            color: #fff;
+            padding: 14px 28px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            box-shadow: 0 10px 30px rgba(244, 63, 94, 0.3);
+            z-index: 1000;
+            opacity: 0;
+            transform: translateY(-10px);
+            transition: all 0.3s ease;
+            pointer-events: none;
+        }
+
+        #toast.show { opacity: 1; transform: translateY(0); }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="toast">Memproses Berkas Akhir...</div>
+
+    <div class="container">
+        <header>
+            <h1>OptiPic Studio</h1>
+            <div id="stageBadge" class="stage-indicator hidden">Tahap 1: Potong Gambar</div>
+        </header>
+
+        <div id="uploadBox" class="upload-box" onclick="document.getElementById('fileInput').click()">
+            <p style="color: var(--text-muted); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em;">DROP ATAU PILIH GAMBAR STUDIO ANDA</p>
+            <input type="file" id="fileInput" class="hidden" accept="image/*">
+        </div>
+
+        <div id="workspaceSlider" class="slider-viewport hidden">
+            <div class="slider-track" id="sliderTrack">
+                
+                <div class="slide-page">
+                    <div class="canvas-container">
+                        <div class="image-workspace" id="imgWorkspace">
+                            <img id="displayCropImg" alt="Crop Render Target">
+                            <div class="crop-box" id="cropBox">
+                                <div class="resizer" id="cropResizer"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ratio-grid">
+                        <button class="btn-ratio active" data-ratio="free">Bebas</button>
+                        <button class="btn-ratio" data-ratio="1:1">1:1</button>
+                        <button class="btn-ratio" data-ratio="16:9">16:9</button>
+                        <button class="btn-ratio" data-ratio="9:16">9:16</button>
+                        <button class="btn-ratio" data-ratio="4:3">4:3</button>
+                        <button class="btn-ratio" data-ratio="3:4">3:4</button>
+                    </div>
+
+                    <div class="info-bar">
+                        <div class="info-panel">
+                            <span>Dimensi Asli:</span>
+                            <strong id="lblOrigRes">0 × 0 px</strong>
+                        </div>
+                        <div class="info-panel">
+                            <span>Hasil Potongan:</span>
+                            <strong id="lblCropRes" style="color: var(--accent-crop);">0 × 0 px</strong>
+                        </div>
+                    </div>
+
+                    <button class="btn-prime" id="btnGoToStage2">Lanjut ke Downgrade Engine →</button>
+                </div>
+
+                <div class="slide-page">
+                    <div class="canvas-container">
+                        <div class="compare-wrapper" id="compareContainer">
+                            <div class="compare-layer" id="beforeLayer">
+                                <img id="displayRuinImgBefore" alt="Before">
+                            </div>
+                            <div class="compare-layer" id="afterLayer">
+                                <img id="displayRuinImgAfter" alt="After">
+                            </div>
+                            <input type="range" min="0" max="100" value="50" class="compare-handle-input" id="compareSliderInput">
+                            
+                            <div class="badge-mark badge-before">Sebelum</div>
+                            <div class="badge-mark badge-after">Sesudah</div>
+                        </div>
+                    </div>
+
+                    <div class="slider-wrapper">
+                        <div class="slider-header">
+                            <label for="rangeScale">Skala Ukuran Resolusi</label>
+                            <span id="lblScale" style="color: var(--accent-ruin);">100%</span>
+                        </div>
+                        <input type="range" id="rangeScale" class="control-range" min="1" max="100" value="100">
+                    </div>
+
+                    <div class="slider-wrapper">
+                        <div class="slider-header">
+                            <label for="rangeQuality">Kekuatan Kualitas File</label>
+                            <span id="lblQuality" style="color: var(--accent-ruin);">100%</span>
+                        </div>
+                        <input type="range" id="rangeQuality" class="control-range" min="1" max="100" value="100">
+                    </div>
+
+                    <div class="info-bar">
+                        <div class="info-panel">
+                            <span>Resolusi Dasar:</span>
+                            <strong id="lblStage2BaseRes">0 × 0 px</strong>
+                        </div>
+                        <div class="info-panel">
+                            <span>Output Akhir:</span>
+                            <strong id="lblFinalRes" style="color: var(--accent-ruin);">0 × 0 px</strong>
+                            <span style="margin-top: 6px;">Estimasi Ukuran:</span>
+                            <strong id="lblFinalSize" style="color: var(--success);">0 KB</strong>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        <button class="btn-prime ruin-theme" id="btnDownload">Unduh Gambar</button>
+                        <button class="btn-secondary" id="btnBackToStage1">← Atur Ulang Potongan</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const uploadBox = document.getElementById('uploadBox');
+        const workspaceSlider = document.getElementById('workspaceSlider');
+        const sliderTrack = document.getElementById('sliderTrack');
+        const stageBadge = document.getElementById('stageBadge');
+        const imgWorkspace = document.getElementById('imgWorkspace');
+
+        const displayCropImg = document.getElementById('displayCropImg');
+        const displayRuinImgBefore = document.getElementById('displayRuinImgBefore');
+        const displayRuinImgAfter = document.getElementById('displayRuinImgAfter');
+        const cropBox = document.getElementById('cropBox');
+        const cropResizer = document.getElementById('cropResizer');
+
+        const rangeScale = document.getElementById('rangeScale');
+        const rangeQuality = document.getElementById('rangeQuality');
+        const compareSliderInput = document.getElementById('compareSliderInput');
+        const afterLayer = document.getElementById('afterLayer');
+        const compareContainer = document.getElementById('compareContainer');
+        
+        const lblScale = document.getElementById('lblScale');
+        const lblQuality = document.getElementById('lblQuality');
+        const lblOrigRes = document.getElementById('lblOrigRes');
+        const lblCropRes = document.getElementById('lblCropRes');
+        const lblStage2BaseRes = document.getElementById('lblStage2BaseRes');
+        const lblFinalRes = document.getElementById('lblFinalRes');
+        const lblFinalSize = document.getElementById('lblFinalSize');
+
+        const btnGoToStage2 = document.getElementById('btnGoToStage2');
+        const btnBackToStage1 = document.getElementById('btnBackToStage1');
+        const btnDownload = document.getElementById('btnDownload');
+        const ratioButtons = document.querySelectorAll('.btn-ratio');
+        const toast = document.getElementById('toast');
+
+        let rawImage = new Image();
+        let croppedImageSrc = null;
+        let currentRatioMode = 'free';
+        let cropData = { top: 0, left: 0, width: 100, height: 100 };
+        let downgradeTimeout;
+
+        fileInput.onchange = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) { rawImage.src = event.target.result; };
+            reader.readAsDataURL(file);
+        };
+
+        rawImage.onload = function() {
+            uploadBox.classList.add('hidden');
+            workspaceSlider.classList.remove('hidden');
+            stageBadge.classList.remove('hidden');
+            
+            lblOrigRes.textContent = `${rawImage.width} × ${rawImage.height} px`;
+            displayCropImg.src = rawImage.src;
+
+            setTimeout(() => {
+                imgWorkspace.style.width = displayCropImg.clientWidth + 'px';
+                imgWorkspace.style.height = displayCropImg.clientHeight + 'px';
+                resetCropBoxToCenter();
+            }, 100);
+        };
+
+        function resetCropBoxToCenter() {
+            const wRender = displayCropImg.clientWidth;
+            const hRender = displayCropImg.clientHeight;
+            let size = Math.min(wRender, hRender) * 0.5;
+            cropData.width = size;
+            cropData.height = size;
+            cropData.top = (hRender - size) / 2;
+            cropData.left = (wRender - size) / 2;
+
+            applyRatioConstraint();
+            updateCropBoxDOM();
+            syncCropLabels();
+        }
+
+        // DRAG LOGIC
+        let isMoving = false, mStartX, mStartY, mStartLeft, mStartTop;
+        cropBox.addEventListener('mousedown', startMove);
+        cropBox.addEventListener('touchstart', startMove, { passive: false });
+
+        function startMove(e) {
+            if (e.target === cropResizer) return;
+            e.preventDefault();
+            isMoving = true;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            mStartX = clientX; mStartY = clientY;
+            mStartLeft = cropData.left; mStartTop = cropData.top;
+            window.addEventListener('mousemove', doMove);
+            window.addEventListener('touchmove', doMove, { passive: false });
+            window.addEventListener('mouseup', endMove);
+            window.addEventListener('touchend', endMove);
+        }
+
+        function doMove(e) {
+            if (!isMoving) return;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            let dx = clientX - mStartX; let dy = clientY - mStartY;
+            const maxLeft = displayCropImg.clientWidth - cropData.width;
+            const maxTop = displayCropImg.clientHeight - cropData.height;
+            cropData.left = Math.min(Math.max(0, mStartLeft + dx), maxLeft);
+            cropData.top = Math.min(Math.max(0, mStartTop + dy), maxTop);
+            updateCropBoxDOM();
+            syncCropLabels();
+        }
+
+        function endMove() { isMoving = false; }
+
+        // RESIZE LOGIC
+        let isResizing = false, rStartW, rStartH, rStartX, rStartY;
+        cropResizer.addEventListener('mousedown', startResize);
+        cropResizer.addEventListener('touchstart', startResize, { passive: false });
+
+        function startResize(e) {
+            e.stopPropagation(); e.preventDefault();
+            isResizing = true;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            rStartX = clientX; rStartY = clientY;
+            rStartW = cropData.width; rStartH = cropData.height;
+            window.addEventListener('mousemove', doResize);
+            window.addEventListener('touchmove', doResize, { passive: false });
+            window.addEventListener('mouseup', endResize);
+            window.addEventListener('touchend', endResize);
+        }
+
+        function doResize(e) {
+            if (!isResizing) return;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            let dx = clientX - rStartX; let dy = clientY - rStartY;
+            let nW = Math.max(30, rStartW + dx); let nH = Math.max(30, rStartH + dy);
+            const maxW = displayCropImg.clientWidth - cropData.left;
+            const maxH = displayCropImg.clientHeight - cropData.top;
+
+            if (currentRatioMode === 'free') {
+                cropData.width = Math.min(nW, maxW); cropData.height = Math.min(nH, maxH);
+            } else {
+                const [rW, rH] = currentRatioMode.split(':').map(Number);
+                const ratio = rW / rH;
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    let cW = Math.min(nW, maxW); let cH = cW / ratio;
+                    if (cH <= maxH) { cropData.width = cW; cropData.height = cH; }
+                } else {
+                    let cH = Math.min(nH, maxH); let cW = cH * ratio;
+                    if (cW <= maxW) { cropData.width = cW; cropData.height = cH; }
+                }
+            }
+            updateCropBoxDOM();
+            syncCropLabels();
+        }
+
+        function endResize() { isResizing = false; }
+
+        function updateCropBoxDOM() {
+            cropBox.style.left = `${cropData.left}px`;
+            cropBox.style.top = `${cropData.top}px`;
+            cropBox.style.width = `${cropData.width}px`;
+            cropBox.style.height = `${cropData.height}px`;
+        }
+
+        function syncCropLabels() {
+            const scaleX = rawImage.width / displayCropImg.clientWidth;
+            lblCropRes.textContent = `${Math.round(cropData.width * scaleX)} × ${Math.round(cropData.height * scaleX)} px`;
+        }
+
+        ratioButtons.forEach(btn => {
+            btn.onclick = function() {
+                ratioButtons.forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentRatioMode = this.getAttribute('data-ratio');
+                applyRatioConstraint();
+                updateCropBoxDOM();
+                syncCropLabels();
+            };
+        });
+
+        function applyRatioConstraint() {
+            if (currentRatioMode === 'free') return;
+            const [rW, rH] = currentRatioMode.split(':').map(Number);
+            const ratio = rW / rH;
+            const maxW = displayCropImg.clientWidth - cropData.left;
+            const maxH = displayCropImg.clientHeight - cropData.top;
+            let nW = cropData.width; let nH = nW / ratio;
+            if (nH > maxH) { nH = maxH; nW = nH * ratio; }
+            if (nW > maxW) { nW = maxW; nH = nW / ratio; }
+            cropData.width = nW; cropData.height = nH;
+        }
+
+        // CONTROL NAVIGASI DUA CANVAS
+        btnGoToStage2.onclick = function() {
+            const canvasExtract = document.createElement('canvas');
+            const ctxEx = canvasExtract.getContext('2d');
+
+            const scaleX = rawImage.width / displayCropImg.clientWidth;
+            const scaleY = rawImage.height / displayCropImg.clientHeight;
+
+            const rx = cropData.left * scaleX;
+            const ry = cropData.top * scaleY;
+            const rw = cropData.width * scaleX;
+            const rh = cropData.height * scaleY;
+
+            canvasExtract.width = rw;
+            canvasExtract.height = rh;
+            ctxEx.drawImage(rawImage, rx, ry, rw, rh, 0, 0, rw, rh);
+
+            croppedImageSrc = canvasExtract.toDataURL('image/jpeg', 1.0);
+            
+            // Set kedua image preview (Sebelum & Sesudah)
+            displayRuinImgBefore.src = croppedImageSrc;
+            displayRuinImgAfter.src = croppedImageSrc;
+
+            lblStage2BaseRes.textContent = `${Math.round(rw)} × ${Math.round(rh)} px`;
+
+            sliderTrack.style.transform = "translateX(-50%)";
+            stageBadge.textContent = "Tahap 2: Downgrade Engine";
+            stageBadge.style.background = "var(--accent-ruin)";
+
+            // Sinkronisasi dinamis ukuran gambar di layer slider pembanding
+            setTimeout(() => {
+                const rect = displayRuinImgBefore.getBoundingClientRect();
+                displayRuinImgAfter.style.width = rect.width + 'px';
+                displayRuinImgAfter.style.height = rect.height + 'px';
+                updateCompareSlider();
+            }, 50);
+
+            rangeScale.value = 100;
+            rangeQuality.value = 100;
+            lblScale.textContent = "100%";
+            lblQuality.textContent = "100%";
+
+            updateDowngradeEngine();
+        };
+
+        btnBackToStage1.onclick = function() {
+            sliderTrack.style.transform = "translateX(0%)";
+            stageBadge.textContent = "Tahap 1: Potong Gambar";
+            stageBadge.style.background = "rgba(255, 255, 255, 0.05)";
+        };
+
+        // INTERAKSI GESER SLIDER SEBELUM VS SESUDAH
+        compareSliderInput.oninput = updateCompareSlider;
+        function updateCompareSlider() {
+            const val = compareSliderInput.value;
+            afterLayer.style.width = val + '%';
+        }
+
+        // CORE ENGINES FOR DOWNGRADE
+        rangeScale.oninput = function() {
+            lblScale.textContent = rangeScale.value + '%';
+            delayEngineTrigger();
+        };
+
+        rangeQuality.oninput = function() {
+            lblQuality.textContent = rangeQuality.value + '%';
+            delayEngineTrigger();
+        };
+
+        function delayEngineTrigger() {
+            clearTimeout(downgradeTimeout);
+            downgradeTimeout = setTimeout(updateDowngradeEngine, 60);
+        }
+
+        function updateDowngradeEngine() {
+            if (!croppedImageSrc) return;
+
+            const baseImg = new Image();
+            baseImg.src = croppedImageSrc;
+            baseImg.onload = function() {
+                const scalePercent = parseInt(rangeScale.value) / 100;
+                const targetW = Math.max(1, Math.round(baseImg.width * scalePercent));
+                const targetH = Math.max(1, Math.round(baseImg.height * scalePercent));
+
+                lblFinalRes.textContent = `${targetW} × ${targetH} px`;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = targetW;
+                canvas.height = targetH;
+                const ctx = canvas.getContext('2d');
+                
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(baseImg, 0, 0, targetW, targetH);
+
+                const qPercent = parseInt(rangeQuality.value) / 100;
+                const ruinedData = canvas.toDataURL('image/jpeg', qPercent);
+
+                // Update hanya gambar di layer "Sesudah" agar efeknya bisa dibanding secara interaktif
+                displayRuinImgAfter.src = ruinedData;
+
+                const b64Length = ruinedData.length - 'data:image/jpeg;base64,'.length;
+                const bytesResult = Math.round(b64Length * 3 / 4);
+                lblFinalSize.textContent = formatBytes(bytesResult);
+            };
+        }
+
+        btnDownload.onclick = function() {
+            toast.classList.add('show');
+            setTimeout(() => {
+                const a = document.createElement('a');
+                a.download = `optipic_premium_ruin_${Date.now()}.jpg`;
+                a.href = displayRuinImgAfter.src;
+                a.click();
+                setTimeout(() => { toast.classList.remove('show'); }, 1200);
+            }, 300);
+        };
+
+        function formatBytes(b) {
+            if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
+            return (b / 1024).toFixed(2) + ' KB';
+        }
+    </script>
+</body>
+</html>
